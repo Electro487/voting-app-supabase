@@ -1,41 +1,37 @@
-/**
- * API Service - Handles all communication with Django backend
- * This separates API logic from components for cleaner code
- */
+import { supabase } from '../lib/supabaseClient'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
-
-// Get vote counts from the backend
+// Get vote counts from Supabase
 export const getVoteCounts = async () => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/votes/counts/`);
-    if (!response.ok) {
-      throw new Error('Failed to fetch vote counts');
-    }
-    return await response.json();
-  } catch (error) {
-    console.error('API Error:', error);
-    throw error;
-  }
-};
+  // Get like count
+  const { count: likeCount, error: likeError } = await supabase
+    .from('votes')
+    .select('*', { count: 'exact', head: true })
+    .eq('vote_type', 'like')
 
-// Submit a new vote to the backend
-export const submitVote = async (voteType) => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/votes/create/`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ vote_type: voteType })
-    });
-    
-    if (!response.ok) {
-      throw new Error('Failed to submit vote');
-    }
-    return await response.json();
-  } catch (error) {
-    console.error('API Error:', error);
-    throw error;
+  if (likeError) throw new Error('Failed to fetch like count')
+
+  // Get love count
+  const { count: loveCount, error: loveError } = await supabase
+    .from('votes')
+    .select('*', { count: 'exact', head: true })
+    .eq('vote_type', 'love')
+
+  if (loveError) throw new Error('Failed to fetch love count')
+
+  return {
+    like_count: likeCount || 0,
+    love_count: loveCount || 0,
+    total_count: (likeCount || 0) + (loveCount || 0)
   }
-};
+}
+
+// Submit a new vote to Supabase
+export const submitVote = async (voteType) => {
+  const { data, error } = await supabase
+    .from('votes')
+    .insert([{ vote_type: voteType }])
+    .select()
+
+  if (error) throw new Error('Failed to submit vote')
+  return data
+}
